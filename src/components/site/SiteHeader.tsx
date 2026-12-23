@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Menu, X, Phone, ChevronDown, LogIn } from "lucide-react";
 import { useSite } from "@/lib/hooks";
@@ -22,6 +22,24 @@ export function SiteHeader() {
   const { settings, header } = useSite();
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const loginRef = useRef<HTMLDivElement>(null);
+
+  // Close the login dropdown when clicking anywhere outside it (or pressing Escape).
+  useEffect(() => {
+    if (!loginOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (loginRef.current && !loginRef.current.contains(e.target as Node)) setLoginOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLoginOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [loginOpen]);
 
   const fallbackNav: NavItem[] = [
     { id: 0, url: "/", label: "Home" },
@@ -152,7 +170,7 @@ export function SiteHeader() {
 
           <div className="hidden xl:flex items-center gap-2">
             {/* Login dropdown */}
-            <div className="relative">
+            <div className="relative" ref={loginRef}>
               <button
                 onClick={() => setLoginOpen(!loginOpen)}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border-2 border-primary text-primary font-semibold text-sm hover:bg-primary hover:text-primary-foreground transition-smooth"
