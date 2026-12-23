@@ -107,6 +107,8 @@ export interface MenuItem {
   url: string;
   position: number;
   target: string;
+  /** Non-null = child of another menu item (renders inside its dropdown). */
+  parent_id?: number | null;
 }
 
 let siteCache: { settings: SiteSettings; header: MenuItem[]; footer: MenuItem[]; links: unknown[] } | null = null;

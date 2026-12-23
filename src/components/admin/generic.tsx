@@ -646,6 +646,13 @@ export function websiteConfigs(): Record<string, ResourceConfig> {
         ], required: true, default: "header" },
         { name: "label", label: "Label", required: true },
         { name: "url", label: "URL", required: true, placeholder: "/about or https://..." },
+        {
+          name: "parent_id",
+          label: "Parent (dropdown)",
+          type: "select",
+          loadOptions: "/api/cms/menus?f_area=header",
+          help: "Empty = top-level item. Pick a parent to nest this item inside its dropdown.",
+        },
         { name: "position", label: "Order", type: "number", default: "0" },
         { name: "target", label: "Target", type: "select", options: [
           { value: "_self", label: "Same tab" }, { value: "_blank", label: "New tab" },

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Menu, X, Phone, ChevronDown, LogIn } from "lucide-react";
 import { useSite } from "@/lib/hooks";
 import { useAuth, ROLE_HOME } from "@/lib/auth";
@@ -13,13 +13,17 @@ const loginRoles = [
   ["admission_staff", "Admission Staff Login"],
 ];
 
+type NavItem = { id: number; url: string; label: string; parent_id?: number | null; position?: number };
+
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [dropOpen, setDropOpen] = useState<number | null>(null);
   const { settings, header } = useSite();
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
 
-  const nav = (header && header.length ? header : null) || [
+  const fallbackNav: NavItem[] = [
     { id: 0, url: "/", label: "Home" },
     { id: 1, url: "/about", label: "About" },
     { id: 2, url: "/departments", label: "Departments" },
@@ -31,6 +35,14 @@ export function SiteHeader() {
     { id: 8, url: "/faculty", label: "Faculty" },
     { id: 9, url: "/contact", label: "Contact" },
   ];
+
+  const items: NavItem[] = header && header.length ? header : fallbackNav;
+  const byOrder = (a: NavItem, b: NavItem) => (a.position ?? 0) - (b.position ?? 0) || a.id - b.id;
+  const topItems = items.filter((m) => !m.parent_id).sort(byOrder);
+  const childrenOf = (p: NavItem) => items.filter((m) => m.parent_id === p.id).sort(byOrder);
+  const pathOf = (u: string) => u.split("#")[0];
+  const treeActive = (p: NavItem, kids: NavItem[]) =>
+    pathname === pathOf(p.url) || kids.some((k) => pathname === pathOf(k.url));
 
   const isExternal = (url: string) => url.startsWith("http");
 
@@ -82,14 +94,62 @@ export function SiteHeader() {
           </Link>
 
           <nav className="hidden xl:flex items-center gap-1">
-            {nav.map((n) => (
-              <NavLink
-                key={n.id}
-                to={n.url}
-                label={n.label}
-                className="px-3 py-2 text-sm font-medium text-foreground/80 rounded-md hover:text-primary hover:bg-accent transition-smooth"
-              />
-            ))}
+            {topItems.map((n) => {
+              const kids = childrenOf(n);
+              if (!kids.length) {
+                return (
+                  <NavLink
+                    key={n.id}
+                    to={n.url}
+                    label={n.label}
+                    className="px-3 py-2 text-sm font-medium text-foreground/80 rounded-md hover:text-primary hover:bg-accent transition-smooth"
+                  />
+                );
+              }
+              const active = treeActive(n, kids);
+              const isOpen = dropOpen === n.id;
+              return (
+                <div
+                  key={n.id}
+                  className="relative"
+                  onMouseEnter={() => setDropOpen(n.id)}
+                  onMouseLeave={() => setDropOpen(null)}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setDropOpen(isOpen ? null : n.id)}
+                    className={`px-3 py-2 text-sm font-medium rounded-md inline-flex items-center gap-1 transition-smooth ${
+                      active
+                        ? "text-primary font-semibold bg-accent"
+                        : "text-foreground/80 hover:text-primary hover:bg-accent"
+                    }`}
+                  >
+                    {n.label}
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {isOpen && (
+                    <div className="absolute left-0 top-full mt-1 w-56 bg-card border border-border rounded-2xl shadow-elegant p-2 z-50 animate-fade-up">
+                      <NavLink
+                        to={n.url}
+                        label={n.label}
+                        onClick={() => setDropOpen(null)}
+                        className="block px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-accent hover:text-primary"
+                      />
+                      {kids.map((k) => (
+                        <NavLink
+                          key={k.id}
+                          to={k.url}
+                          label={k.label}
+                          onClick={() => setDropOpen(null)}
+                          className="block px-4 py-2.5 rounded-xl text-sm hover:bg-accent hover:text-primary"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </nav>
 
           <div className="hidden xl:flex items-center gap-2">
@@ -136,7 +196,14 @@ export function SiteHeader() {
             </Link>
           </div>
 
-          <button onClick={() => setOpen(!open)} className="xl:hidden p-2 rounded-md hover:bg-accent" aria-label="Menu">
+          <button
+            onClick={() => {
+              setOpen(!open);
+              if (open) setDropOpen(null);
+            }}
+            className="xl:hidden p-2 rounded-md hover:bg-accent"
+            aria-label="Menu"
+          >
             {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
@@ -145,15 +212,55 @@ export function SiteHeader() {
       {open && (
         <div className="xl:hidden border-t border-border bg-background animate-fade-up max-h-[75vh] overflow-y-auto">
           <nav className="container mx-auto px-4 py-4 flex flex-col gap-1">
-            {nav.map((n) => (
-              <NavLink
-                key={n.id}
-                to={n.url}
-                label={n.label}
-                onClick={() => setOpen(false)}
-                className="px-3 py-3 rounded-md text-sm font-medium hover:bg-accent"
-              />
-            ))}
+            {topItems.map((n) => {
+              const kids = childrenOf(n);
+              if (!kids.length) {
+                return (
+                  <NavLink
+                    key={n.id}
+                    to={n.url}
+                    label={n.label}
+                    onClick={() => setOpen(false)}
+                    className="px-3 py-3 rounded-md text-sm font-medium hover:bg-accent"
+                  />
+                );
+              }
+              const active = treeActive(n, kids);
+              const isOpen = dropOpen === n.id;
+              return (
+                <div key={n.id}>
+                  <button
+                    type="button"
+                    onClick={() => setDropOpen(isOpen ? null : n.id)}
+                    className={`w-full flex items-center justify-between px-3 py-3 rounded-md text-sm font-medium hover:bg-accent ${
+                      active ? "text-primary bg-accent" : ""
+                    }`}
+                  >
+                    {n.label}
+                    <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {isOpen && (
+                    <div className="pl-4 flex flex-col">
+                      <NavLink
+                        to={n.url}
+                        label={n.label}
+                        onClick={() => setOpen(false)}
+                        className="px-3 py-2.5 rounded-md text-sm font-medium hover:bg-accent"
+                      />
+                      {kids.map((k) => (
+                        <NavLink
+                          key={k.id}
+                          to={k.url}
+                          label={k.label}
+                          onClick={() => setOpen(false)}
+                          className="px-3 py-2.5 rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-primary"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             <div className="border-t border-border my-2" />
             {user ? (
               <>
