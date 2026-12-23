@@ -9,6 +9,9 @@ import {
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
+import { AuthProvider } from "@/lib/auth";
+import { registerToast } from "@/components/sms/ui";
+import { Toaster, toast as sonnerToast } from "sonner";
 
 function NotFoundComponent() {
   return (
@@ -113,10 +116,14 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  registerToast((msg, type) => (type === "error" ? sonnerToast.error(msg) : sonnerToast.success(msg)));
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <AuthProvider>
+        <Outlet />
+        <Toaster position="top-right" richColors closeButton />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
