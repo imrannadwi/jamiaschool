@@ -26,14 +26,10 @@ export function SiteHeader() {
   const fallbackNav: NavItem[] = [
     { id: 0, url: "/", label: "Home" },
     { id: 1, url: "/about", label: "About" },
-    { id: 2, url: "/departments", label: "Departments" },
     { id: 3, url: "/admissions", label: "Admissions" },
-    { id: 4, url: "/notices", label: "Notices" },
-    { id: 5, url: "/gallery", label: "Gallery" },
-    { id: 6, url: "/videos", label: "Videos" },
-    { id: 7, url: "/library", label: "Library" },
-    { id: 8, url: "/faculty", label: "Faculty" },
-    { id: 9, url: "/contact", label: "Contact" },
+    { id: 5, url: "/notices", label: "Notices" },
+    { id: 6, url: "/gallery", label: "Gallery" },
+    { id: 10, url: "/contact", label: "Contact" },
   ];
 
   const items: NavItem[] = header && header.length ? header : fallbackNav;
@@ -130,12 +126,14 @@ export function SiteHeader() {
                   </button>
                   {isOpen && (
                     <div className="absolute left-0 top-full w-56 bg-card border border-border rounded-2xl shadow-elegant p-2 z-50 animate-fade-up">
-                      <NavLink
-                        to={n.url}
-                        label={n.label}
-                        onClick={() => setDropOpen(null)}
-                        className="block px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-accent hover:text-primary"
-                      />
+                      {n.url && n.url !== "#" && !kids.some((k) => k.url === n.url) && (
+                        <NavLink
+                          to={n.url}
+                          label={n.label}
+                          onClick={() => setDropOpen(null)}
+                          className="block px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-accent hover:text-primary"
+                        />
+                      )}
                       {kids.map((k) => (
                         <NavLink
                           key={k.id}
@@ -241,12 +239,14 @@ export function SiteHeader() {
                   </button>
                   {isOpen && (
                     <div className="pl-4 flex flex-col">
-                      <NavLink
-                        to={n.url}
-                        label={n.label}
-                        onClick={() => setOpen(false)}
-                        className="px-3 py-2.5 rounded-md text-sm font-medium hover:bg-accent"
-                      />
+                      {n.url && n.url !== "#" && !kids.some((k) => k.url === n.url) && (
+                        <NavLink
+                          to={n.url}
+                          label={n.label}
+                          onClick={() => setOpen(false)}
+                          className="px-3 py-2.5 rounded-md text-sm font-medium hover:bg-accent"
+                        />
+                      )}
                       {kids.map((k) => (
                         <NavLink
                           key={k.id}

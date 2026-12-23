@@ -50,6 +50,43 @@ function ensureMenuDropdowns() {
       db.prepare("UPDATE menus SET parent_id = ? WHERE id = ?").run(gallery.id, videos.id);
       console.log("Menus: Gallery dropdown ensured (Videos nested)");
     }
+
+    // --- Academics dropdown (Departments + Faculty + Library) ---
+    // Parent has no page of its own → url '#', which SiteHeader renders as a
+    // toggle-only dropdown (no first item).
+    const dep = db
+      .prepare("SELECT id, position, parent_id FROM menus WHERE area='header' AND url='/departments' LIMIT 1")
+      .get();
+    if (dep) {
+      let acadId;
+      const existing = db
+        .prepare("SELECT id FROM menus WHERE area='header' AND url = '#' AND label = 'Academics' LIMIT 1")
+        .get();
+      if (existing) {
+        acadId = existing.id;
+      } else {
+        const r = db
+          .prepare(
+            "INSERT INTO menus(area, parent_id, label, url, position, status, target) VALUES ('header', NULL, 'Academics', '#', ?, 'active', '_self')"
+          )
+          .run(dep.position);
+        acadId = Number(r.lastInsertRowid);
+        console.log("Menus: Academics dropdown created");
+      }
+      const nest = [
+        ["/departments", 1],
+        ["/faculty", 2],
+        ["/library", 3],
+      ];
+      for (const [url, pos] of nest) {
+        const row = db
+          .prepare("SELECT id, parent_id FROM menus WHERE area='header' AND url = ? LIMIT 1")
+          .get(url);
+        if (row && row.parent_id == null) {
+          db.prepare("UPDATE menus SET parent_id = ?, position = ? WHERE id = ?").run(acadId, pos, row.id);
+        }
+      }
+    }
   } catch (e) {
     console.warn("Menus: dropdown migration skipped —", e.message);
   }
