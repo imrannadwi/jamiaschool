@@ -292,6 +292,7 @@ r.post(
   "/upload",
   adminOnly,
   (req, res, next) => {
+    req.uploadTarget = "cms"; // public content → photos/, never login-gated docs/
     upload.array("file", 6)(req, res, (err) => (err ? res.status(400).json({ error: err.message }) : next()));
   },
   wrap(async (req, res) => {

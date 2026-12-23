@@ -10,11 +10,16 @@ const ALLOWED = {
 
 const storage = multer.diskStorage({
   destination(req, file, cb) {
-    const sub = file.fieldname === "photo" || file.fieldname === "image" || file.fieldname === "thumb" || file.fieldname === "logo"
+    // CMS content (gallery, sliders, videos, pages, settings…) is served to
+    // the PUBLIC site → photos/ (docs/ is session-gated and would 401 for
+    // visitors, showing broken images).
+    const sub = req.uploadTarget === "cms"
       ? "photos"
-      : file.fieldname === "file" && req.uploadTarget === "library"
-        ? "library"
-        : "docs";
+      : file.fieldname === "photo" || file.fieldname === "image" || file.fieldname === "thumb" || file.fieldname === "logo"
+        ? "photos"
+        : file.fieldname === "file" && req.uploadTarget === "library"
+          ? "library"
+          : "docs";
     cb(null, path.join(UPLOAD_DIR, sub));
   },
   filename(req, file, cb) {
@@ -38,7 +43,6 @@ export const upload = multer({
   fileFilter,
   limits: { fileSize: 8 * 1024 * 1024, files: 6 },
 });
-
 /** multer error handler -> 400 json */
 export function uploadMiddleware(fieldName, target) {
   return (req, res, next) => {
