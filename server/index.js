@@ -1,6 +1,7 @@
 import express from "express";
 import path from "node:path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { initSchema, UPLOAD_DIR, db } from "./db.js";
 import { pruneSessions } from "./lib/auth.js";
 import { HttpError } from "./lib/middleware.js";
@@ -22,6 +23,8 @@ import commsRoutes from "./routes/comms.js";
 import adminRoutes from "./routes/admin.js";
 
 const app = express();
+// Internal API port. The PUBLIC port (Hostinger's PORT) is bound by start.js,
+// which routes /api and /uploads here — never bind both to the same port.
 const PORT = parseInt(process.env.API_PORT || "4100", 10);
 
 initSchema();
@@ -83,6 +86,63 @@ app.get("/api/health", (req, res) => res.json({ ok: true, time: new Date().toISO
 /* 404 for unknown API routes */
 app.use("/api", (req, res) => res.status(404).json({ error: `Not found: ${req.method} ${req.originalUrl}` }));
 
+/* sitemap — dynamic, DB-driven (published notices + active CMS pages) */
+const STATIC_SITEMAP_PATHS = [
+  "/", "/about", "/departments", "/admissions", "/notices", "/gallery",
+  "/videos", "/library", "/faculty", "/contact", "/apply", "/login",
+];
+app.get("/sitemap.xml", (req, res) => {
+  const paths = new Set(STATIC_SITEMAP_PATHS);
+  try {
+    for (const r of db
+      .prepare("SELECT id FROM notices WHERE status='active' ORDER BY published_on DESC LIMIT 50")
+      .all()) {
+      paths.add(`/notices/${r.id}`);
+    }
+    for (const r of db
+      .prepare(
+        "SELECT slug FROM pages WHERE status='active' AND slug NOT IN ('about','admissions','contact','gallery','library','videos','faculty','departments','notices')"
+      )
+      .all()) {
+      paths.add(`/${r.slug}`);
+    }
+  } catch {
+    /* keep static-only sitemap */
+  }
+  const urls = [...paths]
+    .map((p) => `  <url><loc>${p}</loc><changefreq>weekly</changefreq></url>`)
+    .join("\n");
+  res
+    .type("application/xml")
+    .set("Cache-Control", "public, max-age=3600")
+    .send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`
+    );
+});
+
+/* built frontend — Express serves dist/client itself (no separate web process) */
+const CLIENT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "client");
+if (fs.existsSync(CLIENT_DIR)) {
+  app.use(express.static(CLIENT_DIR, { index: "index.html", dotfiles: "deny" }));
+} else {
+  console.warn(`[API] WARNING: ${CLIENT_DIR} not found — run \`npm run build\` first`);
+}
+
+/* SPA fallback: unknown page routes return index.html (client router takes over).
+   Skips /api, /uploads and anything with a file extension so real 404s stay 404s. */
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) return next();
+  if (path.extname(req.path)) return next();
+  if (!req.accepts("html")) return next();
+  const indexFile = path.join(CLIENT_DIR, "index.html");
+  if (fs.existsSync(indexFile)) {
+    res.setHeader("Cache-Control", "no-cache");
+    return res.sendFile(indexFile);
+  }
+  next();
+});
+
 /* error handler */
 app.use((err, req, res, next) => {
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
@@ -94,3 +154,7 @@ app.use((err, req, res, next) => {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`[API] Jamia School Management API listening on http://0.0.0.0:${PORT}`);
 });
+
+// Used by start.js (Hostinger entry): import the app and route /api + /uploads
+// to it directly from the public HTTP server.
+export default app;
