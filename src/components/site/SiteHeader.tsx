@@ -129,7 +129,7 @@ export function SiteHeader() {
                     <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                   </button>
                   {isOpen && (
-                    <div className="absolute left-0 top-full mt-1 w-56 bg-card border border-border rounded-2xl shadow-elegant p-2 z-50 animate-fade-up">
+                    <div className="absolute left-0 top-full w-56 bg-card border border-border rounded-2xl shadow-elegant p-2 z-50 animate-fade-up">
                       <NavLink
                         to={n.url}
                         label={n.label}

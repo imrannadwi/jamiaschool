@@ -13,28 +13,43 @@ import { hashPassword } from "./lib/auth.js";
 
 initSchema();
 
-/* Idempotent menu migration: nest "Apply Online" + "Admission Status" under
-   the header "Admissions" item → compact dropdown instead of a long bar.
-   Runs on every seed invocation (start.js boots through this file), but the
-   status-row guard makes it a one-time change so later admin edits stick. */
-function ensureAdmissionsDropdown() {
+/* Idempotent menu migrations (run on every seed via start.js):
+   1) "Admissions" dropdown — nest Apply Online + Admission Status.
+   2) "Gallery" dropdown    — nest Videos under Gallery.
+   Guards keep them one-time-ish so later admin edits stick. */
+function ensureMenuDropdowns() {
   try {
+    // --- Admissions dropdown (guarded by the Admission Status row) ---
     const status = db
       .prepare("SELECT id FROM menus WHERE area='header' AND url LIKE '/apply#status%' LIMIT 1")
       .get();
-    if (status) return; // already migrated
-    const adm = db
-      .prepare("SELECT id FROM menus WHERE area='header' AND url='/admissions' AND parent_id IS NULL LIMIT 1")
+    if (!status) {
+      const adm = db
+        .prepare("SELECT id FROM menus WHERE area='header' AND url='/admissions' AND parent_id IS NULL LIMIT 1")
+        .get();
+      if (adm) {
+        const apply = db
+          .prepare("SELECT id FROM menus WHERE area='header' AND url='/apply' AND parent_id IS NULL LIMIT 1")
+          .get();
+        if (apply) db.prepare("UPDATE menus SET parent_id = ? WHERE id = ?").run(adm.id, apply.id);
+        db.prepare(
+          "INSERT INTO menus(area, parent_id, label, url, position, status, target) VALUES ('header', ?, ?, ?, 11, 'active', '_self')"
+        ).run(adm.id, "Admission Status", "/apply#status");
+        console.log("Menus: Admissions dropdown ensured (Apply Online + Admission Status nested)");
+      }
+    }
+
+    // --- Gallery dropdown (only while Videos is still top-level) ---
+    const gallery = db
+      .prepare("SELECT id FROM menus WHERE area='header' AND url='/gallery' AND parent_id IS NULL LIMIT 1")
       .get();
-    if (!adm) return; // menus not inserted yet — fresh-seed path calls this again at the end
-    const apply = db
-      .prepare("SELECT id FROM menus WHERE area='header' AND url='/apply' AND parent_id IS NULL LIMIT 1")
+    const videos = db
+      .prepare("SELECT id FROM menus WHERE area='header' AND url='/videos' AND parent_id IS NULL LIMIT 1")
       .get();
-    if (apply) db.prepare("UPDATE menus SET parent_id = ? WHERE id = ?").run(adm.id, apply.id);
-    db.prepare(
-      "INSERT INTO menus(area, parent_id, label, url, position, status, target) VALUES ('header', ?, ?, ?, 11, 'active', '_self')"
-    ).run(adm.id, "Admission Status", "/apply#status");
-    console.log("Menus: Admissions dropdown ensured (Apply Online + Admission Status nested)");
+    if (gallery && videos) {
+      db.prepare("UPDATE menus SET parent_id = ? WHERE id = ?").run(gallery.id, videos.id);
+      console.log("Menus: Gallery dropdown ensured (Videos nested)");
+    }
   } catch (e) {
     console.warn("Menus: dropdown migration skipped —", e.message);
   }
@@ -50,7 +65,7 @@ if (already > 0) {
     for (const t of tables.reverse()) db.exec(`DELETE FROM "${t.name}";`);
     db.pragma("foreign_keys = ON");
   } else {
-    ensureAdmissionsDropdown();
+    ensureMenuDropdowns();
     console.log("Database already seeded. Use --force to re-seed.");
     process.exit(0);
   }
@@ -1059,7 +1074,7 @@ db.prepare("INSERT INTO contact_messages(name, phone, email, subject, message, s
   "Abdul Rahman", "9820011223", "rahman@example.com", "Admission enquiry", "Assalamu Alaikum, I want to know about Hifz department admissions for my daughter."
 );
 
-ensureAdmissionsDropdown();
+ensureMenuDropdowns();
 console.log("✔ Seed complete.");
 console.log("  Users (username / password):");
 console.log("    admin       / Admin@123       (Super Administrator)");
