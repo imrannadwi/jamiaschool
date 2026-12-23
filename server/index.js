@@ -151,10 +151,17 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`[API] Jamia School Management API listening on http://0.0.0.0:${PORT}`);
-});
+// Direct run (`node server/index.js`, local dev) → listen as always.
+// Imported by start.js (Hostinger entry) → SKIP_API_LISTEN=1: the entry's
+// single HTTP server must be the ONLY listener in the process, because
+// LiteSpeed's lsnode binds the FIRST listen() to its own socket and a second
+// one breaks routing ("Cannot GET /").
+if (process.env.SKIP_API_LISTEN !== "1") {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`[API] Jamia School Management API listening on http://0.0.0.0:${PORT}`);
+  });
+}
 
-// Used by start.js (Hostinger entry): import the app and route /api + /uploads
-// to it directly from the public HTTP server.
+// Used by start.js: route /api + /uploads to this app directly from the
+// entry's public HTTP server (no TCP hop).
 export default app;

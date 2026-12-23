@@ -132,7 +132,11 @@ async function main() {
     console.log("[start] database ready");
   }
 
-  // 2) Express API (auto-listens on API_PORT inside its module)
+  // 2) Express API — imported WITHOUT its own listen(). LiteSpeed (lsnode)
+  //    binds the FIRST listen() of the process to its own socket; a second
+  //    listener breaks routing ("Cannot GET /"). This entry's HTTP server
+  //    below must be the only listener; it routes /api + /uploads to Express.
+  process.env.SKIP_API_LISTEN = "1";
   const { default: apiApp } = await import("./server/index.js");
   console.log("[start] Express API loaded");
 
