@@ -24,9 +24,24 @@ export function useList<T = Record<string, unknown>>(
       return;
     }
     setLoading(true);
-    api<{ rows: T[]; total: number; page: number; pages: number }>(key)
+    api<unknown>(key)
       .then((d) => {
-        setData(d);
+        // Endpoints return one of three shapes:
+        //   1) { rows, total, page, pages }  — paginated lists (admin)
+        //   2) a plain array                 — public lists (/api/public/notices …)
+        //   3) a single object               — aggregates (/api/public/home …)
+        // Normalise so `rows` is ALWAYS an array (undefined[0] / undefined.map
+        // used to crash pages after the fetch resolved) while KEEPING every
+        // original top-level key, so consumers that read raw fields still work.
+        if (d && typeof d === "object" && Array.isArray((d as { rows?: unknown[] }).rows)) {
+          setData(d as { rows: T[]; total: number; page: number; pages: number });
+        } else if (Array.isArray(d)) {
+          setData({ ...(d as unknown as object), rows: d as T[], total: d.length, page: 1, pages: 1 } as { rows: T[]; total: number; page: number; pages: number });
+        } else if (d && typeof d === "object") {
+          setData({ ...(d as object), rows: [d as T], total: 1, page: 1, pages: 1 } as { rows: T[]; total: number; page: number; pages: number });
+        } else {
+          setData({ rows: [], total: 0, page: 1, pages: 1 });
+        }
         setError(null);
       })
       .catch((e: ApiError) => setError(e.message))
