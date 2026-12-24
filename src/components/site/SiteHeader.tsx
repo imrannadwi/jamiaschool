@@ -169,7 +169,13 @@ export function SiteHeader() {
           </nav>
 
           <div className="hidden xl:flex items-center gap-2">
-            {/* Login dropdown */}
+            <Link
+              to="/apply"
+              className="inline-flex items-center px-5 py-2.5 rounded-full bg-gradient-gold text-gold-foreground font-semibold text-sm shadow-gold hover:scale-105 transition-smooth"
+            >
+              Apply Now
+            </Link>
+            {/* Login dropdown — always the LAST control */}
             <div className="relative" ref={loginRef}>
               <button
                 onClick={() => setLoginOpen(!loginOpen)}
@@ -204,12 +210,6 @@ export function SiteHeader() {
                 </div>
               )}
             </div>
-            <Link
-              to="/apply"
-              className="inline-flex items-center px-5 py-2.5 rounded-full bg-gradient-gold text-gold-foreground font-semibold text-sm shadow-gold hover:scale-105 transition-smooth"
-            >
-              Apply Now
-            </Link>
           </div>
 
           <button
@@ -280,6 +280,13 @@ export function SiteHeader() {
               );
             })}
             <div className="border-t border-border my-2" />
+            <Link
+              to="/apply"
+              onClick={() => setOpen(false)}
+              className="mt-2 text-center px-5 py-3 rounded-full bg-gradient-gold text-gold-foreground font-semibold shadow-gold"
+            >
+              Apply Now
+            </Link>
             {user ? (
               <>
                 <Link to={ROLE_HOME[user.role]} onClick={() => setOpen(false)} className="px-3 py-3 rounded-md text-sm font-semibold text-primary hover:bg-accent">
@@ -304,13 +311,6 @@ export function SiteHeader() {
                 ))}
               </div>
             )}
-            <Link
-              to="/apply"
-              onClick={() => setOpen(false)}
-              className="mt-2 text-center px-5 py-3 rounded-full bg-gradient-gold text-gold-foreground font-semibold shadow-gold"
-            >
-              Apply Now
-            </Link>
           </nav>
         </div>
       )}

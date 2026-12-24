@@ -87,6 +87,20 @@ function ensureMenuDropdowns() {
         }
       }
     }
+
+    // --- Footer: Login is always the LAST tab ---
+    const loginF = db
+      .prepare("SELECT id, position FROM menus WHERE area='footer' AND url='/login' LIMIT 1")
+      .get();
+    if (loginF) {
+      const maxPos = db
+        .prepare("SELECT COALESCE(MAX(position), -1) AS p FROM menus WHERE area='footer'")
+        .get().p;
+      if (loginF.position < maxPos) {
+        db.prepare("UPDATE menus SET position = ? WHERE id = ?").run(maxPos + 1, loginF.id);
+        console.log("Menus: footer Login moved to last");
+      }
+    }
   } catch (e) {
     console.warn("Menus: dropdown migration skipped —", e.message);
   }
